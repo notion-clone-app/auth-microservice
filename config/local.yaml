@@ -1,0 +1,13 @@
+env: "local" # stage, production
+token_ttl: 1h
+
+database:
+  host: "localhost"
+  port: 5432
+  user: "postgres"
+  password: "password"
+  name: "notion_clone_sso"
+  
+grpc: 
+  port: 8088
+  timeout: 1h
