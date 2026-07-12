@@ -6,6 +6,7 @@ import (
 	"net"
 
 	grpctransport "github.com/notion-clone-app/auth-microservice/internal/transport/grpc_transport"
+	"github.com/notion-clone-app/auth-microservice/internal/use-case/login"
 	"github.com/notion-clone-app/auth-microservice/internal/use-case/registration"
 	"google.golang.org/grpc"
 )
@@ -15,17 +16,19 @@ type App struct {
 	port                int
 	gRPCServer          *grpc.Server
 	registrationUseCase *registration.RegistrationUseCase
+	loginUseCase        *login.UseCase
 }
 
-func New(log *slog.Logger, port int, registrationUseCase *registration.RegistrationUseCase) *App {
+func New(log *slog.Logger, port int, registrationUseCase *registration.RegistrationUseCase, loginUseCase *login.UseCase) *App {
 	gRPCServer := grpc.NewServer()
-	grpctransport.Register(gRPCServer, registrationUseCase)
+	grpctransport.Register(gRPCServer, registrationUseCase, loginUseCase)
 
 	return &App{
 		log:                 log,
 		port:                port,
 		gRPCServer:          gRPCServer,
 		registrationUseCase: registrationUseCase,
+		loginUseCase:        loginUseCase,
 	}
 }
 

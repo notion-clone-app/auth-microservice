@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -23,10 +22,7 @@ func main() {
 
 	log.Info("starting application", slog.String("env", cfg.Env))
 
-	dns := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable",
-		cfg.Database.Host, cfg.Database.Port, cfg.Database.User, cfg.Database.Password, cfg.Database.Name)
-
-	application := app.New(log, cfg.GRPC.Port, dns, cfg.TokenTTL, "super_secret")
+	application := app.New(log, cfg.GRPC.Port, cfg.Database.DSN(), cfg.TokenTTL, cfg.RefreshTokenTTL, "super_secret")
 	go application.GRPCSrv.MustRun()
 
 	stop := make(chan os.Signal, 1)

@@ -1,5 +1,6 @@
 env: "local"
-token_ttl: 1h
+token_ttl: 15m
+refresh_token_ttl: 168h
 
 database:
   host: "postgres"

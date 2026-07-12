@@ -7,20 +7,23 @@ import (
 )
 
 type TokenSigner struct {
-	secret         []byte
-	accessDuration time.Duration
+	secret          []byte
+	accessDuration  time.Duration
+	refreshDuration time.Duration
 }
 
-func NewTokenSigner(secret string, accessDuration time.Duration) *TokenSigner {
+func NewTokenSigner(secret string, accessDuration, refreshDuration time.Duration) *TokenSigner {
 	return &TokenSigner{
-		secret:         []byte(secret),
-		accessDuration: accessDuration,
+		secret:          []byte(secret),
+		accessDuration:  accessDuration,
+		refreshDuration: refreshDuration,
 	}
 }
 
-func (s *TokenSigner) SignAccessToken(userID string) (string, error) {
+func (s *TokenSigner) SignAccessToken(sessionID, userID string) (string, error) {
 	claims := jwt.MapClaims{
 		"sub": userID,
+		"sid": sessionID,
 		"exp": time.Now().Add(s.accessDuration).Unix(),
 		"iat": time.Now().Unix(),
 	}
@@ -32,6 +35,7 @@ func (s *TokenSigner) SignRefreshToken(sessionID string, userID string) (string,
 	claims := jwt.MapClaims{
 		"jti": sessionID,
 		"sub": userID,
+		"exp": time.Now().Add(s.refreshDuration).Unix(),
 		"iat": time.Now().Unix(),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)

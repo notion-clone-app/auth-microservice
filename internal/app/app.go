@@ -9,8 +9,10 @@ import (
 	grpcapp "github.com/notion-clone-app/auth-microservice/internal/app/grpc"
 	"github.com/notion-clone-app/auth-microservice/internal/infra/database"
 	"github.com/notion-clone-app/auth-microservice/internal/infra/jwt"
+	"github.com/notion-clone-app/auth-microservice/internal/infra/password"
 	"github.com/notion-clone-app/auth-microservice/internal/infra/repository"
 	"github.com/notion-clone-app/auth-microservice/internal/infra/uuid"
+	"github.com/notion-clone-app/auth-microservice/internal/use-case/login"
 	"github.com/notion-clone-app/auth-microservice/internal/use-case/registration"
 )
 
@@ -19,7 +21,7 @@ type App struct {
 	DB      *sqlx.DB
 }
 
-func New(log *slog.Logger, grpcPort int, dbDsn string, tokenTtl time.Duration, signingSecret string) *App {
+func New(log *slog.Logger, grpcPort int, dbDsn string, accessTTL, refreshTTL time.Duration, signingSecret string) *App {
 	db, err := database.NewDatabase(context.Background(), dbDsn, log)
 	if err != nil {
 		panic("failed to init database: " + err.Error())
@@ -27,11 +29,14 @@ func New(log *slog.Logger, grpcPort int, dbDsn string, tokenTtl time.Duration, s
 
 	userRepo := repository.NewUserRepository(db)
 	sessionRepo := repository.NewSessionRepository(db)
-	tokenProvider := jwt.NewTokenSigner(signingSecret, tokenTtl)
+	registrationRepo := repository.NewRegistrationRepository(db)
+	tokenProvider := jwt.NewTokenSigner(signingSecret, accessTTL, refreshTTL)
+	passwordHasher := password.NewArgon2id()
 	uuidGen := uuid.NewUUIDGenerator()
-	registrationUseCase := registration.NewRegistrationUseCase(userRepo, tokenProvider, sessionRepo, uuidGen, tokenTtl)
+	registrationUseCase := registration.NewRegistrationUseCase(registrationRepo, tokenProvider, uuidGen, passwordHasher, accessTTL, refreshTTL)
+	loginUseCase := login.New(userRepo, sessionRepo, passwordHasher, tokenProvider, uuidGen, accessTTL, refreshTTL)
 
-	grpcApp := grpcapp.New(log, grpcPort, registrationUseCase)
+	grpcApp := grpcapp.New(log, grpcPort, registrationUseCase, loginUseCase)
 
 	return &App{
 		GRPCSrv: grpcApp,

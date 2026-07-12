@@ -2,6 +2,7 @@ package registration
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -24,17 +25,20 @@ type RegisterResult struct {
 	RefreshExpiresAt time.Time
 }
 
-type userRepository interface {
-	Save(ctx context.Context, u *domain.User) error
+var ErrUserAlreadyExists = errors.New("user already exists")
+
+type registrationRepository interface {
+	EmailExists(ctx context.Context, email string) (bool, error)
+	Save(ctx context.Context, u *domain.User, s *session.Session) error
 }
 
 type tokenSigner interface {
-	SignAccessToken(userID string) (accessToken string, err error)
+	SignAccessToken(sessionID, userID string) (accessToken string, err error)
 	SignRefreshToken(sessionID, userID string) (accessToken string, err error)
 }
 
-type sessionRepository interface {
-	Save(ctx context.Context, s *session.Session) error
+type passwordHasher interface {
+	Hash(plainText string) (string, error)
 }
 
 type uuidGenerator interface {
@@ -42,40 +46,65 @@ type uuidGenerator interface {
 }
 
 type RegistrationUseCase struct {
-	userRepo          userRepository
-	sessionRepository sessionRepository
-	uuidGen           uuidGenerator
-	tokenSigner       tokenSigner
-	tokenTTL          time.Duration
+	repository     registrationRepository
+	uuidGen        uuidGenerator
+	tokenSigner    tokenSigner
+	passwordHasher passwordHasher
+	accessTTL      time.Duration
+	refreshTTL     time.Duration
 }
 
-func NewRegistrationUseCase(ur userRepository, ts tokenSigner, sr sessionRepository, ug uuidGenerator, tokenTTL time.Duration) *RegistrationUseCase {
+func NewRegistrationUseCase(repo registrationRepository, ts tokenSigner, ug uuidGenerator, ph passwordHasher, accessTTL, refreshTTL time.Duration) *RegistrationUseCase {
 	return &RegistrationUseCase{
-		userRepo:          ur,
-		sessionRepository: sr,
-		uuidGen:           ug,
-		tokenSigner:       ts,
-		tokenTTL:          tokenTTL,
+		repository:     repo,
+		uuidGen:        ug,
+		tokenSigner:    ts,
+		passwordHasher: ph,
+		accessTTL:      accessTTL,
+		refreshTTL:     refreshTTL,
 	}
 }
 
+func (uc *RegistrationUseCase) validateUserExists(ctx context.Context, email string) error {
+	exists, err := uc.repository.EmailExists(ctx, email)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return ErrUserAlreadyExists
+	}
+	return nil
+}
+
 func (uc *RegistrationUseCase) Register(ctx context.Context, input RegisterInput) (RegisterResult, error) {
+	if err := uc.validateUserExists(ctx, input.Email); err != nil {
+		return RegisterResult{}, err
+	}
+	if err := domain.ValidatePassword(input.Password); err != nil {
+		return RegisterResult{}, err
+	}
+
+	passwordHash, err := uc.passwordHasher.Hash(input.Password)
+	if err != nil {
+		return RegisterResult{}, fmt.Errorf("hash password: %w", err)
+	}
+
 	newUserUuid := uc.uuidGen.Generate()
-	newUser, err := domain.NewUser(newUserUuid, input.Email, input.Firstname, input.Lastname, input.Password)
+	newUser, err := domain.NewUser(newUserUuid, input.Email, input.Firstname, input.Lastname, passwordHash)
 
 	if err != nil {
 		return RegisterResult{}, fmt.Errorf("invalid user data: %w", err)
 	}
 
-	if err := uc.userRepo.Save(ctx, newUser); err != nil {
-		return RegisterResult{}, fmt.Errorf("failed to save user: %w", err)
-	}
-
 	sessionUuid := uc.uuidGen.Generate()
 
-	newSession := session.NewSession(sessionUuid, newUser.ID(), input.AppID, uc.tokenTTL)
+	newSession, err := session.NewSession(sessionUuid, newUser.ID(), input.AppID, uc.refreshTTL)
+	if err != nil {
+		return RegisterResult{}, fmt.Errorf("invalid session data: %w", err)
 
-	accessToken, err := uc.tokenSigner.SignAccessToken(newUser.ID())
+	}
+
+	accessToken, err := uc.tokenSigner.SignAccessToken(newSession.ID(), newUser.ID())
 
 	if err != nil {
 		return RegisterResult{}, fmt.Errorf("failed to sign access token: %w", err)
@@ -87,10 +116,15 @@ func (uc *RegistrationUseCase) Register(ctx context.Context, input RegisterInput
 		return RegisterResult{}, fmt.Errorf("failed to sign refresh token: %w", err)
 	}
 
+	if err := uc.repository.Save(ctx, newUser, newSession); err != nil {
+		return RegisterResult{}, fmt.Errorf("save registration: %w", err)
+	}
+
+	now := time.Now()
 	return RegisterResult{
 		AccessToken:      accessToken,
 		RefreshToken:     refreshToken,
-		AccessExpiresAt:  time.Now().Add(time.Minute * 15),
-		RefreshExpiresAt: time.Now().Add(time.Hour * 24 * 7),
+		AccessExpiresAt:  now.Add(uc.accessTTL),
+		RefreshExpiresAt: newSession.ExpiresAt(),
 	}, nil
 }

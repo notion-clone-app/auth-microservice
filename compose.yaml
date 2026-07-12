@@ -9,6 +9,19 @@ services:
     ports:
       - "8088:8088"
     depends_on:
+      migrator:
+        condition: service_completed_successfully
+
+  migrator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      CONFIG_PATH: /app/config/docker.yaml
+    entrypoint: ["/app/migrator"]
+    command: ["-set", "required"]
+    restart: "no"
+    depends_on:
       postgres:
         condition: service_healthy
 

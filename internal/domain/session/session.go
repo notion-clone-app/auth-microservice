@@ -5,7 +5,10 @@ import (
 	"time"
 )
 
-var ErrSessionExpired = errors.New("session has expired")
+var (
+	ErrInvalidSessionInput = errors.New("invalid session input")
+	ErrSessionExpired      = errors.New("session has expired")
+)
 
 type Session struct {
 	id           string // Session ID (uuid)
@@ -16,7 +19,11 @@ type Session struct {
 	expiresAt    time.Time
 }
 
-func NewSession(id, userID, appID string, duration time.Duration) *Session {
+func NewSession(id, userID, appID string, duration time.Duration) (*Session, error) {
+	if id == "" || userID == "" || appID == "" || duration <= 0 {
+		return nil, ErrInvalidSessionInput
+	}
+
 	now := time.Now()
 	return &Session{
 		id:        id,
@@ -24,7 +31,7 @@ func NewSession(id, userID, appID string, duration time.Duration) *Session {
 		appID:     appID,
 		createdAt: now,
 		expiresAt: now.Add(duration),
-	}
+	}, nil
 }
 
 func (s *Session) IsValid() bool {

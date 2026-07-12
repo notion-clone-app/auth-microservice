@@ -2,6 +2,7 @@ package config
 
 import (
 	"flag"
+	"fmt"
 	"os"
 	"time"
 
@@ -9,10 +10,11 @@ import (
 )
 
 type Config struct {
-	Env      string         `yaml:"env" env-required:"true"`
-	TokenTTL time.Duration  `yaml:"token_ttl" env-required:"true"`
-	GRPC     GRPCConfig     `yaml:"grpc"`
-	Database DatabaseConfig `yaml:"database"`
+	Env             string         `yaml:"env" env-required:"true"`
+	TokenTTL        time.Duration  `yaml:"token_ttl" env-required:"true"`
+	RefreshTokenTTL time.Duration  `yaml:"refresh_token_ttl" env-required:"true"`
+	GRPC            GRPCConfig     `yaml:"grpc"`
+	Database        DatabaseConfig `yaml:"database"`
 }
 
 type GRPCConfig struct {
@@ -26,6 +28,13 @@ type DatabaseConfig struct {
 	User     string `yaml:"user"`
 	Password string `yaml:"password"`
 	Name     string `yaml:"name"`
+}
+
+func (c DatabaseConfig) DSN() string {
+	return fmt.Sprintf(
+		"host=%s port=%d user=%s password=%s dbname=%s sslmode=disable",
+		c.Host, c.Port, c.User, c.Password, c.Name,
+	)
 }
 
 func MustLoad() *Config {
