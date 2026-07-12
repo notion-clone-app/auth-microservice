@@ -1,0 +1,13 @@
+env: "local"
+token_ttl: 1h
+
+database:
+  host: "postgres"
+  port: 5432
+  user: "postgres"
+  password: "password"
+  name: "notion_clone_sso"
+
+grpc:
+  port: 8088
+  timeout: 1h
