@@ -39,7 +39,7 @@ type passwordVerifier interface {
 
 type tokenSigner interface {
 	SignAccessToken(sessionID, userID string) (string, error)
-	SignRefreshToken(sessionID, userID string) (string, error)
+	SignRefreshToken(sessionID, userID string, expiresAt time.Time) (string, error)
 }
 
 type uuidGenerator interface {
@@ -91,7 +91,7 @@ func (uc *UseCase) Login(ctx context.Context, input Input) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("sign access token: %w", err)
 	}
-	refreshToken, err := uc.tokens.SignRefreshToken(s.ID(), user.ID())
+	refreshToken, err := uc.tokens.SignRefreshToken(s.ID(), user.ID(), s.ExpiresAt())
 	if err != nil {
 		return Result{}, fmt.Errorf("sign refresh token: %w", err)
 	}

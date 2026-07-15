@@ -34,7 +34,7 @@ type registrationRepository interface {
 
 type tokenSigner interface {
 	SignAccessToken(sessionID, userID string) (accessToken string, err error)
-	SignRefreshToken(sessionID, userID string) (accessToken string, err error)
+	SignRefreshToken(sessionID, userID string, expiresAt time.Time) (accessToken string, err error)
 }
 
 type passwordHasher interface {
@@ -110,7 +110,7 @@ func (uc *RegistrationUseCase) Register(ctx context.Context, input RegisterInput
 		return RegisterResult{}, fmt.Errorf("failed to sign access token: %w", err)
 	}
 
-	refreshToken, err := uc.tokenSigner.SignRefreshToken(newSession.ID(), newUser.ID())
+	refreshToken, err := uc.tokenSigner.SignRefreshToken(newSession.ID(), newUser.ID(), newSession.ExpiresAt())
 
 	if err != nil {
 		return RegisterResult{}, fmt.Errorf("failed to sign refresh token: %w", err)

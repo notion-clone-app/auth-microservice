@@ -13,8 +13,13 @@ type Config struct {
 	Env             string         `yaml:"env" env-required:"true"`
 	TokenTTL        time.Duration  `yaml:"token_ttl" env-required:"true"`
 	RefreshTokenTTL time.Duration  `yaml:"refresh_token_ttl" env-required:"true"`
+	Auth            AuthConfig     `yaml:"auth"`
 	GRPC            GRPCConfig     `yaml:"grpc"`
 	Database        DatabaseConfig `yaml:"database"`
+}
+
+type AuthConfig struct {
+	HMACSecret string `yaml:"hmac_secret" env:"JWT_SECRET" env-required:"true"`
 }
 
 type GRPCConfig struct {
