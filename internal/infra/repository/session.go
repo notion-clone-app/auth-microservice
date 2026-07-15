@@ -2,6 +2,8 @@ package repository
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -15,6 +17,35 @@ type sessionModel struct {
 	AppID     string    `db:"app_id"`
 	CreatedAt time.Time `db:"created_at"`
 	ExpiresAt time.Time `db:"expires_at"`
+}
+
+func (r *SessionRepository) Rotate(ctx context.Context, currentID, userID, nextID string) (*session.Session, error) {
+	const query = `
+		WITH current_session AS (
+			DELETE FROM sessions
+			WHERE id = $1 AND user_id = $2 AND expires_at > NOW()
+			RETURNING user_id, app_id, created_at, expires_at
+		)
+		INSERT INTO sessions (id, user_id, app_id, created_at, expires_at)
+		SELECT $3, user_id, app_id, created_at, expires_at
+		FROM current_session
+		RETURNING id, user_id, app_id, created_at, expires_at`
+
+	var model sessionModel
+	if err := r.db.GetContext(ctx, &model, query, currentID, userID, nextID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, session.ErrSessionNotFound
+		}
+		return nil, fmt.Errorf("rotate session: %w", err)
+	}
+
+	rotated, err := session.RestoreSession(
+		model.ID, model.UserID, model.AppID, model.CreatedAt, model.ExpiresAt,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("restore rotated session: %w", err)
+	}
+	return rotated, nil
 }
 
 type SessionRepository struct {
