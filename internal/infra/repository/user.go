@@ -51,11 +51,19 @@ func (r *userRepo) Save(ctx context.Context, u *domain.User) error {
 }
 
 func (r *userRepo) GetByEmail(ctx context.Context, email string) (*domain.User, error) {
+	return r.get(ctx, "email = $1", email)
+}
+
+func (r *userRepo) GetByID(ctx context.Context, id string) (*domain.User, error) {
+	return r.get(ctx, "id = $1", id)
+}
+
+func (r *userRepo) get(ctx context.Context, predicate string, value string) (*domain.User, error) {
 	var model userModel
 	err := r.db.GetContext(ctx, &model, `
 		SELECT id, email, firstname, lastname, password, created_at, COALESCE(updated_at, created_at) AS updated_at
 		FROM users
-		WHERE email = $1`, email)
+		WHERE `+predicate, value)
 
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

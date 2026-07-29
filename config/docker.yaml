@@ -2,6 +2,9 @@ env: "local"
 token_ttl: 15m
 refresh_token_ttl: 168h
 
+auth:
+  hmac_secret: "local-development-secret-change-me"
+
 database:
   host: "postgres"
   port: 5432

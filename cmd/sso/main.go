@@ -22,7 +22,14 @@ func main() {
 
 	log.Info("starting application", slog.String("env", cfg.Env))
 
-	application := app.New(log, cfg.GRPC.Port, cfg.Database.DSN(), cfg.TokenTTL, cfg.RefreshTokenTTL, "super_secret")
+	application := app.New(
+		log,
+		cfg.GRPC.Port,
+		cfg.Database.DSN(),
+		cfg.TokenTTL,
+		cfg.RefreshTokenTTL,
+		cfg.Auth.HMACSecret,
+	)
 	go application.GRPCSrv.MustRun()
 
 	stop := make(chan os.Signal, 1)

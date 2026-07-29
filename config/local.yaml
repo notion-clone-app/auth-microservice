@@ -2,6 +2,10 @@ env: "local" # stage, production
 token_ttl: 15m
 refresh_token_ttl: 168h
 
+# Only for local development. Override JWT_SECRET in deployed environments.
+auth:
+  hmac_secret: "local-development-secret-change-me"
+
 database:
   host: "localhost"
   port: 5432

@@ -12,6 +12,7 @@ import (
 	"github.com/notion-clone-app/auth-microservice/internal/infra/password"
 	"github.com/notion-clone-app/auth-microservice/internal/infra/repository"
 	"github.com/notion-clone-app/auth-microservice/internal/infra/uuid"
+	"github.com/notion-clone-app/auth-microservice/internal/use-case/authentication"
 	"github.com/notion-clone-app/auth-microservice/internal/use-case/login"
 	"github.com/notion-clone-app/auth-microservice/internal/use-case/registration"
 )
@@ -35,8 +36,9 @@ func New(log *slog.Logger, grpcPort int, dbDsn string, accessTTL, refreshTTL tim
 	uuidGen := uuid.NewUUIDGenerator()
 	registrationUseCase := registration.NewRegistrationUseCase(registrationRepo, tokenProvider, uuidGen, passwordHasher, accessTTL, refreshTTL)
 	loginUseCase := login.New(userRepo, sessionRepo, passwordHasher, tokenProvider, uuidGen, accessTTL, refreshTTL)
+	authenticationUseCase := authentication.New(sessionRepo, userRepo, tokenProvider, uuidGen, accessTTL)
 
-	grpcApp := grpcapp.New(log, grpcPort, registrationUseCase, loginUseCase)
+	grpcApp := grpcapp.New(log, grpcPort, registrationUseCase, loginUseCase, authenticationUseCase)
 
 	return &App{
 		GRPCSrv: grpcApp,

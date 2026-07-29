@@ -8,6 +8,7 @@ import (
 var (
 	ErrInvalidSessionInput = errors.New("invalid session input")
 	ErrSessionExpired      = errors.New("session has expired")
+	ErrSessionNotFound     = errors.New("session not found")
 )
 
 type Session struct {
@@ -17,6 +18,18 @@ type Session struct {
 	refreshToken string
 	createdAt    time.Time
 	expiresAt    time.Time
+}
+
+type RefreshTokenClaims struct {
+	SessionID string
+	UserID    string
+}
+
+func RestoreSession(id, userID, appID string, createdAt, expiresAt time.Time) (*Session, error) {
+	if id == "" || userID == "" || appID == "" || createdAt.IsZero() || expiresAt.IsZero() {
+		return nil, ErrInvalidSessionInput
+	}
+	return &Session{id: id, userID: userID, appID: appID, createdAt: createdAt, expiresAt: expiresAt}, nil
 }
 
 func NewSession(id, userID, appID string, duration time.Duration) (*Session, error) {
